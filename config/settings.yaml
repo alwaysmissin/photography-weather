@@ -1,0 +1,20 @@
+defaults:
+  location: "深圳"
+  latitude: 22.5431
+  longitude: 114.0579
+  timezone: "Asia/Shanghai"
+  forecast_days: 7
+  cache_ttl_minutes: 30
+
+models:
+  - ecmwf_ifs
+  - ncep_gfs_seamless
+  - icon_seamless
+
+api:
+  base_url: "https://api.open-meteo.com/v1/forecast"
+  timeout_seconds: 25
+
+analysis:
+  sunset_window_before_minutes: 90
+  sunset_window_after_minutes: 30

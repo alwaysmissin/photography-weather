@@ -1,0 +1,25 @@
+# Python environments and bytecode
+/.venv/
+__pycache__/
+*.py[cod]
+
+# Tests and build output
+/.pytest_cache/
+/.coverage
+/htmlcov/
+/build/
+/dist/
+*.egg-info/
+
+# Local forecast responses and generated reports
+/.cache/
+/output/
+
+# Local settings and agent state
+/.env
+/.env.*
+/config/*.local.yaml
+/.agents/
+/.aws/
+/.codex/
+.DS_Store
