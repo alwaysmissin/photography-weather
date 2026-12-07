@@ -1,53 +1,31 @@
 ---
 name: photography-weather
-description: Analyze weather for outdoor photography. Retrieve hourly cloud layers, precipitation, wind and visibility; compare forecast models; calculate sunrise, sunset, solar azimuth and elevation; estimate sunset and photography suitability. Use when planning sunrise, sunset, landscape, coastal or street photography.
+description: Compare outdoor photography locations and times using regional weather models. Use for sunrise, sunset, overcast soft light, and clear distant views, including horizon cloud obstruction, precipitation, wind, and visibility.
 license: MIT
 ---
 
 # Photography Weather Skill
 
-Use this skill when the user asks whether, when, or where to photograph outdoors based on weather.
+Use when the user asks whether, when, or where to photograph landscapes based on weather.
 
-## Runtime
+## Run
 
-Run from the skill directory with `uv` and Python 3.10 or newer. Fresh forecasts require access to the Open-Meteo API.
+From the skill directory, use uv with Python 3.10 or newer. Fresh model data requires access to Open-Meteo.
 
 ```bash
-uv run --locked --no-dev python scripts/main.py --date YYYY-MM-DD
+uv run --locked --no-dev python scripts/main.py --date YYYY-MM-DD --scene sunset
+uv run --locked --no-dev python scripts/main.py --scene clear-view --start 09:00 --end 15:00 --quiet
 ```
 
-The default location is central Shenzhen (22.5431, 114.0579) in `Asia/Shanghai`. For any other site, supply `--lat`, `--lon`, and `--timezone`. `--location` only sets the report label.
+Scenes are `sunrise`, `sunset`, `soft-light`, and `clear-view`. The default site is central Shenzhen (22.5431, 114.0579, Asia/Shanghai). Resolve other sites to coordinates and an IANA timezone and pass `--lat`, `--lon`, and `--timezone`. The location label only affects the report name. Use `--azimuth` for a directional distant view, measured clockwise from true north. For times without a fixed solar event, the CLI ranks full daylight hours, optionally within both `--start` and `--end`. Use `--quiet` for all models, candidate scores, sample coordinates, and hourly grid data.
 
 ## Workflow
 
-1. Resolve the requested place to latitude/longitude and IANA timezone. If coordinates are unknown, ask the user or use an available geocoding tool; do not invent coordinates for a specific venue.
-2. Run the CLI for the requested date and location. Add `--quiet` to read complete JSON, including each model's hourly window and retrieval time. The CLI's weather window is centered on sunset. For sunrise or another time of day, use the relevant hourly forecasts and solar events instead of applying the sunset score.
-3. Check model errors, missing variables, and whether the requested date has hourly data. Keep missing values distinct from measured zero values.
-4. Compare model values at matching local times. Report ranges and highlight disagreements that could affect the shoot.
-5. Explain sunset potential separately from practical shooting suitability.
-6. State the retrieval time and uncertainty. Include the forecast issue time when the provider supplies it. For cached results, use each model's original retrieval time.
-7. For safety-critical weather (thunderstorms, heavy rain, strong gusts), prioritize warnings and do not let a weighted score override the risk.
+1. Choose the scene from the photographic goal. Compare candidate sites using the same scene and date. Use other scenes separately when the user has different goals.
+2. Review the recommended window, model range, strongest scoring factors, and data coverage. Keep missing variables distinct from zero. An elapsed solar event is a review for that day. A newer recommendation requires a new day or scene.
+3. For sunrise and sunset, inspect the low-cloud distance bands and separate circular-disc visibility from twilight color. The CLI samples to 300 km along the solar corridor and estimates which low clouds could enter the view. For other scenes, inspect the regional cloud or visibility distribution and local weather.
+4. For a trip decision, prioritize locally applicable official hazardous-weather warnings. Pass a verified warning with `--warning` when a machine-readable override is useful. Include the issuing authority, area, and validity time in the response.
+5. Near the event and for retrospective requests, check satellite imagery or available cloud-mask and cloud-top products for the relevant time and corridor. Use a direct observation source when available, report image time and coverage, and explain agreement or conflict with the model. If observations are unavailable, say what was unavailable. Keep the numeric model score for comparison and update the recommendation in prose using the observed evidence.
+6. Report the place, local date, suggested time, scene and overall score, model range, and practical risks. Give the two conditions most relevant to the decision. Use original per-model retrieval times for cached data. If a score is unavailable, preserve any usable field values and explain the missing evidence.
 
-## Interpretation rules
-
-- Cloud cover values are percentages. Analyze low, mid and high clouds separately; total cloud cover alone is insufficient.
-- A potentially photogenic sunset often needs illuminated mid/high cloud with a sufficiently open western horizon. Cloud percentages at one point do not describe the entire western sky or cloud optical thickness.
-- Precipitation probability and precipitation amount are different quantities. Show both when available.
-- Visibility is reported in metres by Open-Meteo; convert to kilometres for human-readable output.
-- Wind speed and gusts are in km/h by default. Mention gusts for tripod stability.
-- Solar azimuth is measured clockwise from true north. The CLI's sunset azimuth and elevation are sampled 30 minutes before sunset.
-- The v0.1 sunset score is an explainable heuristic, not a validated probability of seeing a red sky. Do not describe it as a probability.
-
-## Output
-
-Report:
-- location, coordinates, timezone, requested date and retrieval time;
-- sunrise, sunset, civil twilight and solar azimuth 30 minutes before sunset;
-- hourly low/mid/high/total cloud, precipitation probability/amount, wind/gust and visibility near sunset;
-- each model's sunset-potential and suitability score;
-- model agreement / disagreement and any model fetch failures;
-- a concise recommendation with best arrival window and explicit caveats.
-
-## Data sources
-
-The CLI uses the Open-Meteo Forecast API. See [data sources](references/data-sources.md) for model identifiers, available variables, and provider limitations.
+Scores are empirical planning aids. The solar geometry is approximate. It does not determine cloud base or thickness, the actual terrain horizon, or which individual cloud obscured the Sun. See [data sources and scoring](references/data-sources.md).

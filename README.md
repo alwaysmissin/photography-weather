@@ -12,7 +12,7 @@ Plan outdoor shoots with hourly forecasts and solar-event calculations. Use it a
 - Sunrise, sunset, civil twilight, solar azimuth and elevation
 - Explainable sunset-potential and shooting-suitability heuristics
 - SQLite response cache
-- Markdown and JSON reports
+- Markdown and JSON reports with time-window rankings
 - Offline unit tests
 
 ## Setup
@@ -22,28 +22,19 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/). Run the c
 ## Run
 
 ```bash
-# Shenzhen default, today's local date
+# Default sunset analysis for central Shenzhen
 uv run --locked --no-dev python scripts/main.py
 
-# Specify a date
-uv run --locked --no-dev python scripts/main.py --date YYYY-MM-DD
+# Compare the sunset corridor at a specific site
+uv run --locked --no-dev python scripts/main.py --scene sunset --date 2026-12-05 \
+  --location "前海石公园桂湾段" --lat 22.534803 --lon 113.887139 --timezone Asia/Shanghai
 
-# More precise location, e.g. a coastal viewpoint
-uv run --locked --no-dev python scripts/main.py --date YYYY-MM-DD \
-  --location "深圳湾公园" --lat 22.514 --lon 113.973 \
-  --timezone Asia/Shanghai
-
-# Save complete machine-readable output
-mkdir -p output
-uv run --locked --no-dev python scripts/main.py --json output/report.json
-
-# Choose models explicitly
-uv run --locked --no-dev python scripts/main.py --models ecmwf_ifs,ncep_gfs_seamless,icon_seamless
+# Rank daylight hours for soft light or distant views
+uv run --locked --no-dev python scripts/main.py --scene soft-light
+uv run --locked --no-dev python scripts/main.py --scene clear-view --start 09:00 --end 15:00 --azimuth 245
 ```
 
-Replace `YYYY-MM-DD` with a local date within the selected models' forecast horizon. Supply latitude, longitude and an IANA timezone for the shooting location. `--location` only sets the display name. The default location is central Shenzhen in `Asia/Shanghai`.
-
-Edit [config/settings.yaml](config/settings.yaml) to change the defaults, or copy it to `config/settings.local.yaml` and pass `--config config/settings.local.yaml`. The default SQLite cache lives at `.cache/weather.sqlite3` and reuses responses for 30 minutes. See [data sources](references/data-sources.md) for model coverage and usage terms.
+Use `--scene sunrise` for morning twilight. Use `--quiet` to read all candidate scores and geolocated grid values as JSON, or `--json report.json` to save them. The score combines area conditions and on-site weather. Regional model fields are available for forecast and earlier dates. Look at satellite observations separately when the event is close or has passed.
 
 ## Tests
 
@@ -75,9 +66,9 @@ Run the symlink command from the directory containing `SKILL.md`. Refresh skills
 
 - No Windy API integration in v0.1.
 - No geocoding: the user/agent must provide coordinates for specific places.
-- No satellite imagery or precipitation radar.
+- The CLI does not ingest satellite imagery or radar. The skill checks observations separately when relevant.
 - Sunset score is a heuristic, not a calibrated probability.
-- Point forecast cloud values do not reveal the western horizon's actual cloud wall.
+- The corridor estimates cloud overlap roughly. It cannot resolve the actual horizon or cloud thickness.
 - Forecast model coverage and variable availability vary by region and date.
 - Do not use this tool as a severe-weather safety authority.
 

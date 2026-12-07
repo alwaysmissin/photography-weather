@@ -3,22 +3,25 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from astral import Observer
-from astral.sun import azimuth, elevation, sun
+from astral.sun import azimuth, dawn, dusk, elevation, sunrise, sunset
 
 
 def solar_events(latitude: float, longitude: float, day: date, timezone_name: str) -> dict:
-    tz = ZoneInfo(timezone_name)
+    tz = ZoneInfo(timezone_name) if isinstance(timezone_name, str) else timezone_name
     observer = Observer(latitude=latitude, longitude=longitude)
-    events = sun(observer, date=day, tzinfo=tz)
-    sunset = events["sunset"]
-    sample = sunset - timedelta(minutes=30)
+    events = {}
+    for name, calculate in (("sunrise", sunrise), ("sunset", sunset),
+                            ("civil_dawn", dawn), ("civil_dusk", dusk)):
+        try:
+            events[name] = calculate(observer, date=day, tzinfo=tz)
+        except ValueError:
+            events[name] = None
+    event = events["sunset"]
+    sample = event - timedelta(minutes=30) if event else None
     return {
-        "sunrise": events["sunrise"],
-        "sunset": sunset,
-        "civil_dawn": events["dawn"],
-        "civil_dusk": events["dusk"],
-        "sunset_azimuth": float(azimuth(observer, sample)),
-        "sunset_elevation_30m_before": float(elevation(observer, sample)),
+        **events,
+        "sunset_azimuth": float(azimuth(observer, sample)) if sample else None,
+        "sunset_elevation_30m_before": float(elevation(observer, sample)) if sample else None,
         "observer": observer,
     }
 

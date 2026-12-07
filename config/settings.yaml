@@ -13,6 +13,7 @@ models:
 
 api:
   base_url: "https://api.open-meteo.com/v1/forecast"
+  historical_url: "https://historical-forecast-api.open-meteo.com/v1/forecast"
   timeout_seconds: 25
 
 analysis:

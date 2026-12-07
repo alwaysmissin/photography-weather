@@ -1,74 +1,99 @@
-"""Human-readable Markdown report rendering."""
+"""Human-readable Markdown and JSON reports."""
 import json
+from datetime import datetime
+
+
+SCENE_NAMES = {"sunset": "日落", "sunrise": "日出", "soft-light": "阴天柔光", "clear-view": "通透远景"}
+
+
+def formatted(value, suffix=""):
+    return "—" if value is None else f"{value}{suffix}"
+
+
+def period(item):
+    start, end = (datetime.fromisoformat(item[key]) for key in ("start", "end"))
+    return f"{start:%H:%M}–{end:%H:%M}"
 
 
 def render_report(report: dict) -> str:
-    lines = [
-        f"# 摄影气象报告：{report['location']}",
-        "",
-        f"- 日期：{report['date']}",
-        f"- 坐标：{report['latitude']:.4f}, {report['longitude']:.4f}",
-        f"- 时区：{report['timezone']}",
-        f"- 数据获取时间：{report['retrieved_at']}",
-        "",
-        "## 日出日落与太阳位置",
-        f"- 日出：{report['solar']['sunrise']}",
-        f"- 日落：{report['solar']['sunset']}",
-        f"- 民用曙光：{report['solar']['civil_dawn']}",
-        f"- 民用暮光结束：{report['solar']['civil_dusk']}",
-        f"- 日落前 30 分钟太阳方位角：{report['solar']['sunset_azimuth']:.1f}°（正北 0°，顺时针）",
-        "",
-        "## 模型分析",
-    ]
+    lines = [f"# {report['location']} · {SCENE_NAMES[report['scene']]}拍摄", ""]
+    recommendations = report["recommendations"]
+    primary = (recommendations or report["candidates"] or [None])[0]
+    if report["status"] == "unsafe":
+        lines.append(f"**不宜出行。** {report['official_warning'] or '预报出现强降水、强阵风或雷暴信号。'}")
+    elif report["solar_event_elapsed"]:
+        lines.append("**拍摄时段回顾。**")
+    if recommendations and report["status"] != "unsafe":
+        best = recommendations[0]
+        confidence = " · 低置信度" if best["confidence"] == "low" else ""
+        lines.append(f"**出行总分 {best['total']}/100** · {period(best)} · "
+                     f"模型范围 {best['range'][0]}–{best['range'][1]}{confidence}")
+        if len(recommendations) > 1:
+            backup = recommendations[1]
+            lines.append(f"- 备选时段 {period(backup)}，{backup['total']}/100")
+    elif report["status"] == "insufficient_data":
+        lines.append("**广域或现场数据不足，无法给出出行总分。**")
+    elif report["status"] == "no_window":
+        lines.append("**所选日期或时间范围内没有可评估的拍摄时段。**")
+
+    lines += ["", f"{report['date']} · {report['timezone']} · "
+              f"{report['latitude']:.4f}, {report['longitude']:.4f}",
+              f"报告时间 {report['retrieved_at']}",
+              f"数据来源 {'Open-Meteo 历史预报' if report['historical'] else 'Open-Meteo 预报'}",
+              ""]
+    solar = report["solar"]
+    for label, key in (("日出", "sunrise"), ("日落", "sunset"),
+                       ("民用曙光", "civil_dawn"), ("民用暮光结束", "civil_dusk")):
+        value = solar.get(key)
+        if value:
+            lines.append(f"- {label} {datetime.fromisoformat(value):%H:%M}")
+    if report["bearing"] is not None:
+        lines.append(f"- 取样中心方向 {report['bearing']:.1f}°（真北顺时针）")
+    if report["sampling"]:
+        lines.append(f"- 广域取样至 {max(p['distance_km'] for p in report['sampling'])} 公里")
+
+    lines += ["", "## 各模型的拍摄条件", ""]
+    if primary:
+        for model, score in primary["models"].items():
+            result = report["models"][model]
+            lines.append(f"- **{model}** · 总分 {formatted(score['total'])} · "
+                         f"场景 {formatted(score['scene_score'])} · 现场 {formatted(score['site_score'])}")
+            if score.get("disk_visibility") is not None:
+                lines.append(f"  - 圆盘 {score['disk_visibility']} · 霞光 {score['twilight_color']}")
+            for reason in score["reasons"]:
+                lines.append(f"  - {reason}")
+            for band, limits in score.get("low_cloud_by_distance", {}).items():
+                lines.append(f"  - {band} 公里低云 {limits[0]}–{limits[1]}%")
+            if report["scene"] in {"sunrise", "sunset"}:
+                for sample in result["area_samples"]:
+                    if sample["point"]["offset"] == 0 and sample["point"]["distance_km"] == 100:
+                        items = [f"{stamp[11:16]} {row['cloud_cover_low']:g}%"
+                                 for stamp, row in sample["hourly"].items()
+                                 if row.get("cloud_cover_low") is not None]
+                        if items:
+                            lines.append("  - 中心方向 100 公里逐小时低云 " + "、".join(items))
+                        break
+            local = score["site_averages"]
+            if local:
+                lines.append(f"  - 降水概率 {formatted(local['precip_probability_pct'], '%')} · "
+                             f"降水量 {formatted(local['precipitation_mm'], ' mm')} · "
+                             f"风速 {formatted(local['wind_kmh'], ' km/h')} · "
+                             f"阵风 {formatted(local['gust_kmh'], ' km/h')} · "
+                             f"能见度 {formatted(local['visibility_km'], ' km')}")
+            lines.append(f"  - {result['unique_area_grids']} 个独立广域网格 · "
+                         f"取数 {result['retrieved_at'] or '未知'}")
+            if result["missing_area_fields"]:
+                lines.append("  - 广域字段缺失 {}".format("、".join(result["missing_area_fields"])))
+            if score["hard_risk"]:
+                lines.append("  - 预报出现危险天气信号")
     for model, result in report["models"].items():
         if result.get("error"):
-            lines.append(f"- **{model}**：获取失败：{result['error']}")
-            continue
-        score = result["score"]
-        a = score.get("averages", {})
-        lines.append(
-            f"- **{model}**：晚霞潜力 {score['sunset_potential']}/100；"
-            f"拍摄适宜度 {score['shooting_suitability']}/100；"
-            f"低/中/高云 {a.get('cloud_low_pct')}% / {a.get('cloud_mid_pct')}% / "
-            f"{a.get('cloud_high_pct')}%；降水概率 {a.get('precip_probability_pct')}%；"
-            f"风速/阵风 {a.get('wind_kmh')} / {a.get('gust_kmh')} km/h；"
-            f"能见度 {a.get('visibility_km')} km"
-        )
-        if score.get("hard_risk"):
-            lines.append("  - **风险提示：** 触发强降水/高降水概率/强阵风规则，请优先考虑安全。")
-    lines += ["", "## 多模型一致性"]
-    for metric, data in report["comparison"].items():
-        lines.append(
-            f"- {metric}：均值 {data['mean']}，范围 {data['range']}，"
-            f"标准差 {data['spread']}，有效模型数 {data['models_available']}"
-        )
-    lines += [
-        "",
-        "## 日落窗口逐小时数据",
-        "| 时间 | 低云 | 中云 | 高云 | 降水概率 | 降水量 mm | 风 km/h | 阵风 km/h | 能见度 km |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
-    ]
-    for row in report.get("hourly_window", []):
-        def val(k, scale=1):
-            v = row.get(k)
-            return "—" if v is None else f"{float(v) / scale:.1f}"
-        lines.append(
-            f"| {row['time']} | {val('cloud_cover_low')} | {val('cloud_cover_mid')} | "
-            f"{val('cloud_cover_high')} | {val('precipitation_probability')} | "
-            f"{val('precipitation')} | {val('wind_speed_10m')} | "
-            f"{val('wind_gusts_10m')} | {val('visibility', 1000)} |"
-        )
-    lines += [
-        "",
-        "## 解读边界",
-        "- 分数是 v0.1 经验启发式，不是晚霞发生概率，也未经本地历史数据校准。",
-        "- 点预报不能判断西侧地平线是否被云墙遮挡；建议临近拍摄时查看卫星云图和现场天空。",
-        "- 模型分歧越大，不确定性越高；模型缺失不代表天气变量为零。",
-        "- 数据来源：Open-Meteo Forecast API。请遵守其当前使用条款及署名要求。",
-    ]
+            lines.append(f"- **{model}** · {result['error']}")
+    lines += ["", "评分为经验指标。近地平线遮挡还受云底、云厚、地形和折射影响。"
+              "临近拍摄时可结合卫星云图与现场观测。"]
     return "\n".join(lines)
 
 
 def write_json(report: dict, path):
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(report, f, ensure_ascii=False, indent=2)
+        json.dump(report, f, ensure_ascii=False, indent=2, allow_nan=False)

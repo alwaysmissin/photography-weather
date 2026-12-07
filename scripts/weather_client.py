@@ -5,14 +5,14 @@ import hashlib
 import json
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import httpx
 
 HOURLY_VARIABLES = [
-    "temperature_2m", "relative_humidity_2m",
+    "temperature_2m", "relative_humidity_2m", "weather_code",
     "precipitation_probability", "precipitation",
     "cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high",
     "visibility", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m",
@@ -77,26 +77,59 @@ class OpenMeteoClient:
             "forecast_days": forecast_days,
             "models": model,
         }
+        payload = self._request(params, model)
+        if "hourly" not in payload or "time" not in payload["hourly"]:
+            raise WeatherFetchError(f"{model}: API response did not contain hourly data")
+        return payload
+
+    def fetch_area(self, points, model: str, timezone_name: str, first_day: date, last_day: date) -> dict:
+        params = {
+            "latitude": ",".join(str(point["latitude"]) for point in points),
+            "longitude": ",".join(str(point["longitude"]) for point in points),
+            "hourly": ",".join(HOURLY_VARIABLES),
+            "timezone": timezone_name,
+            "start_date": first_day.isoformat(),
+            "end_date": last_day.isoformat(),
+            "models": model,
+            "cell_selection": "nearest",
+        }
+        payload = self._request(params, model)
+        locations = payload.get("locations")
+        if locations is None and len(points) == 1:
+            locations = [payload]
+        if not isinstance(locations, list) or len(locations) != len(points) or not all(
+            isinstance(item, dict) for item in locations
+        ):
+            raise WeatherFetchError(f"{model}: API returned an unexpected number of locations")
+        return {**payload, "locations": locations}
+
+    def _request(self, params: dict, model: str) -> dict:
+        fingerprint = {"url": self.base_url, "params": params}
         key = hashlib.sha256(
-            json.dumps(params, sort_keys=True).encode("utf-8")
+            json.dumps(fingerprint, sort_keys=True).encode("utf-8")
         ).hexdigest()
         if self.cache:
             cached = self.cache.get(key)
             if cached is not None:
-                cached["_cache_hit"] = True
-                return cached
+                return {**cached, "_cache_hit": True}
 
         try:
             with httpx.Client(timeout=self.timeout) as client:
                 response = client.get(self.base_url, params=params)
                 response.raise_for_status()
-                payload = response.json()
-        except (httpx.HTTPError, ValueError) as exc:
+                data = response.json()
+        except httpx.HTTPStatusError as exc:
+            try:
+                detail = exc.response.json().get("reason")
+            except (ValueError, AttributeError):
+                detail = None
+            raise WeatherFetchError(f"{model}: HTTP {exc.response.status_code} {detail or ''}".rstrip()) from exc
+        except (httpx.RequestError, ValueError) as exc:
             raise WeatherFetchError(f"{model}: {exc}") from exc
 
-        if "hourly" not in payload or "time" not in payload["hourly"]:
-            raise WeatherFetchError(f"{model}: API response did not contain hourly data")
-
+        payload = {"locations": data} if isinstance(data, list) else data
+        if not isinstance(payload, dict):
+            raise WeatherFetchError(f"{model}: unexpected response type")
         payload["_cache_hit"] = False
         payload["_retrieved_at"] = datetime.now(timezone.utc).isoformat()
         if self.cache:
