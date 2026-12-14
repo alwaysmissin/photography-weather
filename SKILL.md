@@ -1,14 +1,22 @@
 ---
 name: photography-weather
-description: Compare outdoor photography locations and times using regional weather models. Use for sunrise, sunset, overcast soft light, and clear distant views, including horizon cloud obstruction, precipitation, wind, and visibility.
+description: Find the camera position and viewing direction from a photograph (机位发现、这是在哪拍的、找同款机位、复拍). Use for photo geolocation, a photograph shared alone in this skill, or outdoor photography weather planning for sunrise, sunset, overcast soft light and clear distant views.
 license: MIT
 ---
 
 # Photography Weather Skill
 
-Use when the user asks whether, when, or where to photograph landscapes based on weather.
+For a photograph shared alone in this skill or a request to find a viewpoint, start with camera discovery. Follow explicit requests about the photo in preference to this default. For weather alone, go directly to weather planning.
 
-## Run
+## Camera discovery
+
+1. Inspect the image and any location hints. With a readable attachment, run `uv run scripts/discover.py "/absolute/path/to/photo.jpg"` from this skill directory once per photo. It creates a private temporary case directory with a candidate board and local metadata, crops and OCR. Check `intake/intake.md` for partial failures. With only a preview, use visible clues and public maps directly. Request the original only when it would resolve a specific uncertainty.
+2. **Keep the photo and all derivatives local by default.** Public geographic queries and local matching against downloaded imagery are allowed. If uploading would materially help, name the service, exact image or crop and purpose, then wait for explicit permission. This also applies to browser uploads. For an approved search use only the named file and recipient as described in [search](geo-sleuth/references/search.md).
+3. Follow [the camera-location workflow](geo-sleuth/workflow.md) using the printed case directory as the working directory and the printed GEO_ROOT for tools. For preview-only cases skip file-dependent steps. Treat EXIF as a lead. Locate the **camera**, distinguish it from the visible subject, and check foreground alignment, relative bearings, skyline or street-level features. Never use the weather default location as a geographic clue.
+4. Answer in Chinese by default. Give the supported viewpoint or area, direction from true north if known, confidence, relevant alternatives and the strongest evidence. Distinguish embedded GPS from verified position. Link available comparison images and a map (WGS84, e.g. `https://www.openstreetmap.org/?mlat=LAT&mlon=LON`). Give an error radius only when measured or bounded by evidence. If only the subject is identified, say so and explain what would narrow the camera location.
+5. For a requested reshoot forecast, use the verified **camera** coordinates in WGS84 and its IANA zone. Supply all of `--location`, `--lat`, `--lon`, `--timezone`, local `--date` and the requested scene to the weather command below from the skill root. Pass a verified true bearing only for `clear-view`. For multiple plausible viewpoints, label forecasts per candidate. With no supported site, resolve the location first.
+
+## Weather planning
 
 From the skill directory, use uv with Python 3.10 or newer. Fresh model data requires access to Open-Meteo.
 

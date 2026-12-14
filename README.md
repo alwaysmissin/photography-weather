@@ -1,6 +1,22 @@
 # Photography Weather
 
-Plan outdoor shoots with hourly forecasts and solar-event calculations. Use it as an [Agent Skill](SKILL.md) or run the Python CLI directly. The default Markdown report is in Chinese.
+Find where a photo was taken and plan outdoor shoots with hourly forecasts and solar-event calculations. Use it as an [Agent Skill](SKILL.md) or run the Python CLI directly. The default Markdown report is in Chinese.
+
+## Find a camera position
+
+Share a photograph in the skill, or ask “这张照片是在哪拍的？帮我找机位和拍摄方向。” For a reshoot, add a date and scene, for example “这个机位明天适合拍日落吗？” The agent checks scene geometry against maps and available imagery. It reports the camera position or plausible area, supporting evidence and any competing viewpoints.
+
+To start an investigation from the installed directory, run
+
+```bash
+uv run scripts/discover.py "/path/to/photo.jpg"
+```
+
+This prepares local EXIF, crops, OCR and a candidate board in a separate temporary directory for each run. The agent then uses the [location workflow](geo-sleuth/workflow.md) to compare candidates. A preview without EXIF can still be investigated from visual clues.
+
+Python 3.10+, uv and curl are required. Each location tool uses its own inline dependencies. First use may download OCR packages or, for advanced satellite and street-view ranking, model weights. Run `uv run geo-sleuth/scripts/doctor.py` for diagnostics. Optional reverse search uses Chrome or Playwright Chromium.
+
+Images and crops stay local by default. The agent may query public maps and download comparison imagery. Before any reverse image upload, it specifies the file, recipient and purpose and waits for permission.
 
 ## Features
 
@@ -74,4 +90,4 @@ Run the symlink command from the directory containing `SKILL.md`. Refresh skills
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The bundled [geo-sleuth](geo-sleuth/UPSTREAM.md) tools include their [MIT notice](geo-sleuth/LICENSE).
