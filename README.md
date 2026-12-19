@@ -18,6 +18,14 @@ Python 3.10+, uv and curl are required. Each location tool uses its own inline d
 
 Images and crops stay local by default. The agent may query public maps and download comparison imagery. Before any reverse image upload, it specifies the file, recipient and purpose and waits for permission.
 
+## Personal photography profile
+
+Ask the skill to save your gear and favorite subjects, or edit `~/.config/photography-weather/profile.md` directly. Use Markdown headings for 相机 (camera bodies), 镜头 (lenses), 滤镜 (filters) and 喜欢的题材 (favorite subjects).
+
+For example, ask “帮我补全镜头的光圈范围，记录变焦镜头两端的最大和最小光圈。” The skill can check manufacturer specifications and use the recorded limits when suggesting exposure settings. Lens thread sizes and filter diameters help it suggest compatible combinations.
+
+The file lives outside the repository and the skill installation. The skill uses it for personalized shooting suggestions. The weather CLI does not read it.
+
 ## Features
 
 - Open-Meteo hourly forecast retrieval

@@ -1,12 +1,20 @@
 ---
 name: photography-weather
-description: Find the camera position and viewing direction from a photograph (机位发现、这是在哪拍的、找同款机位、复拍). Use for photo geolocation, a photograph shared alone in this skill, or outdoor photography weather planning for sunrise, sunset, overcast soft light and clear distant views.
+description: Find the camera position and viewing direction from a photograph (机位发现、这是在哪拍的、找同款机位、复拍). Use for photo geolocation, a photograph shared alone in this skill, managing a personal photography profile (个人摄影画像、器材、偏好题材), or outdoor photography weather planning for sunrise, sunset, overcast soft light and clear distant views.
 license: MIT
 ---
 
 # Photography Weather Skill
 
 For a photograph shared alone in this skill or a request to find a viewpoint, start with camera discovery. Follow explicit requests about the photo in preference to this default. For weather alone, go directly to weather planning.
+
+## Personal photography profile
+
+For profile requests and personalized shoot planning, read `~/.config/photography-weather/profile.md` if present. Use the current request first, then the profile to suggest subjects, lenses, exposure settings and compatible filters. Respect aperture limits at the chosen focal length. Treat missing details as unknown. Keep the profile private and never use it as location evidence or to change weather scores.
+
+When asked to save or update the profile, create it with owner-only access if needed. Use Markdown sections for 相机, 镜头, 滤镜 and 喜欢的题材. Edit only the requested entries and preserve other notes. For profile management alone, skip camera discovery and weather retrieval.
+
+When adding lens specifications, confirm the exact variant if the shorthand is ambiguous. Look up public model names only and cite the manufacturer's specifications. Record maximum and minimum apertures at both ends of a variable-aperture zoom. Do not infer intermediate limits from the endpoints.
 
 ## Camera discovery
 
